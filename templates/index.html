@@ -1,0 +1,673 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+
+<head>
+
+    <meta charset="UTF-8">
+
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0">
+
+    <title>AI StudyMate</title>
+
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='css/style.css') }}">
+
+</head>
+
+<body>
+
+    <!-- ===================================================== -->
+    <!-- NAVBAR -->
+    <!-- ===================================================== -->
+
+    <nav class="navbar">
+
+        <div class="logo">
+            🤖 AI StudyMate
+        </div>
+
+        
+
+    </nav>
+
+
+    <!-- ===================================================== -->
+    <!-- HERO SECTION -->
+    <!-- ===================================================== -->
+
+    <section class="hero">
+
+        <div class="hero-content">
+
+            <h1>
+                Study Smarter with <span>AI</span>
+            </h1>
+
+            <p>
+                Generate personalized MCQs, practice your knowledge,
+                and track your learning progress with AI.
+            </p>
+
+
+            <!-- ================================================= -->
+            <!-- QUIZ GENERATOR -->
+            <!-- ================================================= -->
+
+            <div class="study-card">
+
+                <h2>📚 Generate Your Quiz</h2>
+
+                <label>
+                    Enter Subject
+                </label>
+
+                <input type="text"
+                       id="subject"
+                       placeholder="e.g. History">
+
+                <label>
+                    Enter Topic
+                </label>
+
+                <input type="text"
+                       id="topic"
+                       placeholder="e.g. Indian Freedom Movement">
+
+                <button type="button"
+                        onclick="generateMCQs()">
+
+                    ✨ Generate MCQs
+
+                </button>
+
+            </div>
+
+
+            <!-- ================================================= -->
+            <!-- QUIZ RESULT -->
+            <!-- ================================================= -->
+
+            <div id="quiz-result"></div>
+
+        </div>
+
+    </section>
+
+
+    <!-- ===================================================== -->
+    <!-- JAVASCRIPT -->
+    <!-- ===================================================== -->
+
+    <script>
+
+        // =========================================================
+        // STORE CURRENT QUIZ
+        // =========================================================
+
+        let currentQuestions = [];
+
+
+        // =========================================================
+        // GENERATE MCQs
+        // =========================================================
+
+        async function generateMCQs() {
+
+            const subject =
+                document.getElementById("subject").value.trim();
+
+            const topic =
+                document.getElementById("topic").value.trim();
+
+
+            // -----------------------------------------------------
+            // VALIDATE INPUT
+            // -----------------------------------------------------
+
+            if (subject === "" || topic === "") {
+
+                alert("Please enter subject and topic!");
+
+                return;
+
+            }
+
+
+            // -----------------------------------------------------
+            // SHOW LOADING
+            // -----------------------------------------------------
+
+            document.getElementById("quiz-result").innerHTML = `
+
+                <div class="loading">
+
+                    <h2>
+                        🤖 Generating your AI Quiz...
+                    </h2>
+
+                    <p>
+                        Gemini is preparing fresh questions.
+                    </p>
+
+                </div>
+
+            `;
+
+
+            try {
+
+                // -------------------------------------------------
+                // SEND REQUEST TO FLASK
+                // -------------------------------------------------
+
+                const response = await fetch("/generate", {
+
+                    method: "POST",
+
+                    headers: {
+
+                        "Content-Type": "application/json"
+
+                    },
+
+                    body: JSON.stringify({
+
+                        subject: subject,
+
+                        topic: topic
+
+                    })
+
+                });
+
+
+                const questions =
+                    await response.json();
+
+
+                // -------------------------------------------------
+                // CHECK BACKEND ERROR
+                // -------------------------------------------------
+
+                if (!response.ok) {
+
+                    throw new Error(
+
+                        questions.error ||
+                        "Failed to generate questions"
+
+                    );
+
+                }
+
+
+                // -------------------------------------------------
+                // SAVE NEW QUIZ
+                // -------------------------------------------------
+
+                currentQuestions = questions;
+
+
+                // -------------------------------------------------
+                // CREATE QUESTIONS HTML
+                // -------------------------------------------------
+
+                let result = "";
+
+                const optionLetters = ["A", "B", "C", "D"];
+
+
+                questions.forEach((q, index) => {
+
+                    result += `
+
+                        <div class="question-card">
+
+                            <h3>
+                                Question ${index + 1}
+                            </h3>
+
+                            <p class="question-text">
+                                ${q.question}
+                            </p>
+
+
+                            <div class="options">
+
+                                ${q.options.map((option, optionIndex) => `
+
+                                    <label class="option">
+
+                                        <input
+                                            type="radio"
+                                            name="q${index}"
+                                            value="${option}"
+                                        >
+
+                                        <span>
+
+                                            <strong>
+                                                ${optionLetters[optionIndex]}.
+                                            </strong>
+
+                                            ${option}
+
+                                        </span>
+
+                                    </label>
+
+                                `).join("")}
+
+                            </div>
+
+                        </div>
+
+                    `;
+
+                });
+
+
+                // -------------------------------------------------
+                // SUBMIT BUTTON
+                // -------------------------------------------------
+
+                result += `
+
+                    <div class="submit-section">
+
+                        <button
+                            type="button"
+                            class="submit-btn"
+                            onclick="submitQuiz()">
+
+                            📝 Submit Quiz
+
+                        </button>
+
+                    </div>
+
+
+                    <div id="score-result"></div>
+
+                `;
+
+
+                // -------------------------------------------------
+                // DISPLAY QUIZ
+                // -------------------------------------------------
+
+                document.getElementById("quiz-result").innerHTML =
+                    result;
+
+
+                // -------------------------------------------------
+                // SCROLL TO QUIZ
+                // -------------------------------------------------
+
+                document.getElementById("quiz-result")
+                    .scrollIntoView({
+
+                        behavior: "smooth"
+
+                    });
+
+            }
+
+
+            catch (error) {
+
+                console.error(error);
+
+
+                document.getElementById("quiz-result").innerHTML = `
+
+                    <div class="error-message">
+
+                        ❌ Something went wrong.
+
+                        <br>
+
+                        ${error.message}
+
+                    </div>
+
+                `;
+
+            }
+
+        }
+
+
+        // =========================================================
+        // SUBMIT QUIZ
+        // =========================================================
+
+        async function submitQuiz() {
+
+
+            // -----------------------------------------------------
+            // CHECK QUIZ
+            // -----------------------------------------------------
+
+            if (
+                !currentQuestions ||
+                currentQuestions.length === 0
+            ) {
+
+                alert("Please generate a quiz first!");
+
+                return;
+
+            }
+
+
+            // -----------------------------------------------------
+            // COLLECT USER ANSWERS
+            // -----------------------------------------------------
+
+            const answers = {};
+
+
+            currentQuestions.forEach(
+                function (question, index) {
+
+                    const selected =
+                        document.querySelector(
+                            `input[name="q${index}"]:checked`
+                        );
+
+
+                    if (selected) {
+
+                        answers[index] =
+                            selected.value;
+
+                    }
+
+                    else {
+
+                        answers[index] = "";
+
+                    }
+
+                }
+            );
+
+
+            // -----------------------------------------------------
+            // SEND TO FLASK
+            // -----------------------------------------------------
+
+            try {
+
+                const response = await fetch("/submit", {
+
+                    method: "POST",
+
+                    headers: {
+
+                        "Content-Type": "application/json"
+
+                    },
+
+                    body: JSON.stringify({
+
+                        questions: currentQuestions,
+
+                        answers: answers
+
+                    })
+
+                });
+
+
+                const data =
+                    await response.json();
+
+
+                // -------------------------------------------------
+                // CHECK ERROR
+                // -------------------------------------------------
+
+                if (!response.ok) {
+
+                    throw new Error(
+
+                        data.error ||
+                        "Unable to submit quiz"
+
+                    );
+
+                }
+
+
+                // =================================================
+                // SCORE CARD
+                // =================================================
+
+                let scoreHTML = `
+
+                    <div class="score-card">
+
+                        <h2>
+                            🎉 Quiz Completed!
+                        </h2>
+
+                        <h1>
+                            ${data.score} / ${data.total}
+                        </h1>
+
+                        <h3>
+                            Score: ${data.percentage}%
+                        </h3>
+
+                    </div>
+
+                `;
+
+
+                // =================================================
+                // ANSWER REVIEW
+                // =================================================
+
+                scoreHTML += `
+
+                    <div class="results">
+
+                        <h2>
+                            📊 Answer Review
+                        </h2>
+
+                `;
+
+
+                // -------------------------------------------------
+                // DISPLAY EACH RESULT
+                // -------------------------------------------------
+
+                data.results.forEach(
+                    function (result) {
+
+
+                        // =========================================
+                        // CORRECT ANSWER
+                        // =========================================
+
+                        if (result.correct === true) {
+
+                            scoreHTML += `
+
+                                <div class="result-correct">
+
+                                    <h3>
+                                        Question ${result.question}
+                                        <span>✅ Correct</span>
+                                    </h3>
+
+
+                                    <p>
+                                        <strong>Your answer:</strong>
+                                    </p>
+
+                                    <p class="answer-text">
+                                        ${result.your_answer}
+                                    </p>
+
+                                </div>
+
+                            `;
+
+                        }
+
+
+                        // =========================================
+                        // WRONG ANSWER
+                        // =========================================
+
+                        else {
+
+                            scoreHTML += `
+
+                                <div class="result-wrong">
+
+                                    <h3>
+                                        Question ${result.question}
+                                        <span>❌ Wrong</span>
+                                    </h3>
+
+
+                                    <p>
+                                        <strong>Your answer:</strong>
+                                    </p>
+
+                                    <p class="answer-text">
+                                        ${result.your_answer ||
+                                "Not answered"
+                                }
+                                    </p>
+
+
+                                    <p>
+                                        <strong>Correct answer:</strong>
+                                    </p>
+
+                                    <p class="answer-text correct-answer">
+                                        ${result.correct_answer}
+                                    </p>
+
+                                </div>
+
+                            `;
+
+                        }
+
+                    }
+                );
+
+
+                // -------------------------------------------------
+                // CLOSE RESULTS
+                // -------------------------------------------------
+
+                scoreHTML += `
+
+                    </div>
+
+
+                    <div class="retry-section">
+
+                        <button
+                            type="button"
+                            class="retry-btn"
+                            onclick="generateMCQs()">
+
+                            🔄 Generate New Quiz
+
+                        </button>
+
+                    </div>
+
+                `;
+
+
+                // -------------------------------------------------
+                // DISPLAY SCORE
+                // -------------------------------------------------
+
+                document.getElementById("score-result").innerHTML =
+                    scoreHTML;
+
+
+                // -------------------------------------------------
+                // SCROLL TO SCORE
+                // -------------------------------------------------
+
+                document.getElementById("score-result")
+                    .scrollIntoView({
+
+                        behavior: "smooth"
+
+                    });
+
+
+                // -------------------------------------------------
+                // DISABLE RADIO BUTTONS
+                // -------------------------------------------------
+
+                document.querySelectorAll(
+                    '#quiz-result input[type="radio"]'
+                ).forEach(
+
+                    function (radio) {
+
+                        radio.disabled = true;
+
+                    }
+
+                );
+
+
+                // -------------------------------------------------
+                // DISABLE SUBMIT BUTTON
+                // -------------------------------------------------
+
+                const submitButton =
+                    document.querySelector(".submit-btn");
+
+                if (submitButton) {
+
+                    submitButton.disabled = true;
+
+                    submitButton.innerHTML =
+                        "✅ Quiz Submitted";
+
+                }
+
+            }
+
+
+            catch (error) {
+
+                console.error(error);
+
+
+                document.getElementById("score-result").innerHTML = `
+
+                    <div class="error-message">
+
+                        ❌ ${error.message}
+
+                    </div>
+
+                `;
+
+            }
+
+        }
+
+    </script>
+
+</body>
+
+</html>
